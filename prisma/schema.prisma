@@ -1,0 +1,186 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  email        String?
+  passwordHash String
+  role         String   @default("cashier") // admin, manager, cashier
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sales     Sale[]
+  purchases Purchase[]
+}
+
+model Category {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String?
+  createdAt   DateTime   @default(now())
+  medicines   Medicine[]
+}
+
+model Medicine {
+  id           String   @id @default(uuid())
+  name         String
+  genericName  String?
+  manufacturer String?
+  categoryId   String?
+  hsnCode      String?
+  description  String?
+  rackNumber   String?
+  minStock     Int      @default(10)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  category      Category?      @relation(fields: [categoryId], references: [id])
+  batches       Batch[]
+  saleItems     SaleItem[]
+  purchaseItems PurchaseItem[]
+
+  @@index([name])
+  @@index([genericName])
+}
+
+model Batch {
+  id             String    @id @default(uuid())
+  medicineId     String
+  batchNumber    String
+  manufactureDate DateTime?
+  expiryDate     DateTime
+  mrp            Float
+  purchasePrice  Float
+  sellingPrice   Float
+  quantity       Int       @default(0)
+  supplierId     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  medicine      Medicine       @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  supplier      Supplier?      @relation(fields: [supplierId], references: [id])
+  saleItems     SaleItem[]
+  purchaseItems PurchaseItem[]
+
+  @@unique([medicineId, batchNumber])
+  @@index([expiryDate])
+}
+
+model Supplier {
+  id        String   @id @default(uuid())
+  name      String
+  contact   String?
+  email     String?
+  address   String?
+  gstNumber String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  batches   Batch[]
+  purchases Purchase[]
+}
+
+model Customer {
+  id         String   @id @default(uuid())
+  name       String
+  phone      String?  @unique
+  email      String?
+  address    String?
+  doctorName String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  sales Sale[]
+
+  @@index([phone])
+}
+
+model Sale {
+  id            String   @id @default(uuid())
+  invoiceNumber String   @unique
+  customerId    String?
+  userId        String
+  totalAmount   Float
+  discount      Float    @default(0)
+  taxAmount     Float    @default(0)
+  netAmount     Float
+  paymentMode   String   @default("cash") // cash, card, upi, mixed
+  notes         String?
+  saleDate      DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  customer  Customer?  @relation(fields: [customerId], references: [id])
+  user      User       @relation(fields: [userId], references: [id])
+  saleItems SaleItem[]
+
+  @@index([saleDate])
+  @@index([invoiceNumber])
+}
+
+model SaleItem {
+  id         String  @id @default(uuid())
+  saleId     String
+  medicineId String
+  batchId    String
+  quantity   Int
+  price      Float
+  discount   Float   @default(0)
+  taxRate    Float   @default(0)
+  taxAmount  Float   @default(0)
+  total      Float
+
+  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  medicine Medicine @relation(fields: [medicineId], references: [id])
+  batch    Batch    @relation(fields: [batchId], references: [id])
+}
+
+model Purchase {
+  id            String   @id @default(uuid())
+  billNumber    String   @unique
+  supplierId    String
+  userId        String
+  totalAmount   Float
+  taxAmount     Float    @default(0)
+  netAmount     Float
+  notes         String?
+  purchaseDate  DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  supplier      Supplier       @relation(fields: [supplierId], references: [id])
+  user          User           @relation(fields: [userId], references: [id])
+  purchaseItems PurchaseItem[]
+
+  @@index([purchaseDate])
+}
+
+model PurchaseItem {
+  id         String  @id @default(uuid())
+  purchaseId String
+  medicineId String
+  batchId    String
+  quantity   Int
+  price      Float
+  taxRate    Float   @default(0)
+  taxAmount  Float   @default(0)
+  total      Float
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  medicine Medicine @relation(fields: [medicineId], references: [id])
+  batch    Batch    @relation(fields: [batchId], references: [id])
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
